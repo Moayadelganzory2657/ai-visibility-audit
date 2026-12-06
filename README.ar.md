@@ -18,6 +18,9 @@ pip install ai-visibility-audit
 ai-visibility-audit https://example.com --lang ar
 ai-visibility-audit https://example.com --lang ar --format md -o report.md
 ai-visibility-audit https://example.com --format json
+
+# فحص الموقع بالكامل: كل صفحات الـsitemap، الأضعف أولًا (جديد في 0.2.0)
+ai-visibility-audit https://example.com --site --max-pages 30 --lang ar
 ```
 
 ## بيفحص إيه؟ (100 نقطة)

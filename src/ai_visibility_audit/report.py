@@ -80,3 +80,65 @@ def to_markdown(report: AuditReport, lang: str = "en") -> str:
 def to_text(report: AuditReport, lang: str = "en") -> str:
     md = to_markdown(report, lang)
     return md.replace("# ", "").replace("## ", "").replace("**", "")
+
+
+# ------------------------------------------------------------------ site reports
+
+SITE_LABELS = {
+    "en": {
+        "title": "AI Visibility Site Audit", "pages": "Pages (weakest first)",
+        "site_level": "Site-level checks", "avg": "Average page score",
+        "audited": "pages audited", "weakest": "Weakest pages to fix first",
+        "page": "Page", "score_of": "Score /60",
+    },
+    "ar": {
+        "title": "فحص ظهور الموقع بالكامل في إجابات الذكاء الاصطناعي",
+        "pages": "الصفحات (الأضعف أولًا)", "site_level": "فحوصات مستوى الموقع",
+        "avg": "متوسط درجة الصفحات", "audited": "صفحة تم فحصها",
+        "weakest": "أضعف الصفحات — أصلحها أولًا", "page": "الصفحة", "score_of": "الدرجة /60",
+    },
+}
+
+
+def to_site_markdown(report, lang: str = "en") -> str:
+    L = _labels(lang)
+    S = SITE_LABELS.get(lang, SITE_LABELS["en"])
+    lines = [f"# {S['title']}: {report.url}", "",
+             f"**{L['score']}: {report.score}/100 — {L['band']}: {report.band}**", ""]
+    if report.error:
+        lines += [f"> {report.error}", ""]
+        return "\n".join(lines)
+    if report.discovery_error:
+        lines += [f"> {report.discovery_error}", ""]
+    counted = report.counted_pages
+    if counted:
+        avg = sum(p.score for p in counted) / len(counted)
+        lines += [f"{len(counted)} {S['audited']} — {S['avg']}: **{avg:.1f}/60**", ""]
+    lines += [f"## {S['site_level']}", ""]
+    for r in report.site_results:
+        lines.append(f"- [{L['icon'][r.status]}] **{r.id}** ({r.points}/{r.max_points}) — {r.message}")
+    lines += ["", f"## {S['pages']}", "",
+              f"| {S['page']} | {S['score_of']} |", "|---|---|"]
+    for p in sorted(report.pages, key=lambda p: p.score):
+        if not p.counted and p.error and not p.results:
+            # Transport failure, not a bad page: never present it as a 0.
+            lines.append(f"| {p.url} | — (fetch failed: {p.error}) |")
+        else:
+            note = f" ({p.error})" if p.error else ""
+            lines.append(f"| {p.url} | {p.score}{note} |")
+    weak = [p for p in sorted(report.pages, key=lambda p: p.score)
+            if any(r.status == "fail" for r in p.results)][:5]
+    if weak:
+        lines += ["", f"## {S['weakest']}", ""]
+        for p in weak:
+            fails = [r for r in p.results if r.status == "fail"]
+            lines.append(f"### {p.url} — {p.score}/60")
+            for r in fails:
+                lines.append(f"- **{r.id}** — {r.message}")
+            lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def to_site_text(report, lang: str = "en") -> str:
+    md = to_site_markdown(report, lang)
+    return md.replace("# ", "").replace("## ", "").replace("### ", "").replace("**", "")

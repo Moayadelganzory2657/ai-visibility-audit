@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import gzip
 import http.client
 import ssl
 import time
 import urllib.error
 import urllib.request
+import zlib
 from dataclasses import dataclass, field
 
 DEFAULT_UA = "ai-visibility-audit/0.1 (+https://github.com/Moayadelganzory2657/ai-visibility-audit)"
@@ -41,6 +43,10 @@ def _fetch_once(url: str, user_agent: str, timeout: float) -> FetchResult:
             "User-Agent": user_agent,
             "Accept": "text/html,text/plain,application/xml,*/*",
             "Accept-Language": "en,ar;q=0.8",
+            # Compressed bodies are far less likely to be truncated by
+            # intermediaries, and a cut gzip stream fails loudly on
+            # decompression instead of silently yielding half a page.
+            "Accept-Encoding": "gzip, deflate",
         },
     )
     ctx = ssl.create_default_context()
@@ -48,6 +54,15 @@ def _fetch_once(url: str, user_agent: str, timeout: float) -> FetchResult:
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
             raw = _read_body(resp, 2_000_000)
             headers = {k.lower(): v for k, v in resp.headers.items()}
+            encoding = headers.get("content-encoding", "").lower()
+            if "gzip" in encoding or "deflate" in encoding:
+                try:
+                    raw = gzip.decompress(raw) if "gzip" in encoding else zlib.decompress(raw)
+                except Exception:
+                    # Cut or corrupt compressed stream: fail loudly so the
+                    # retry loop runs, instead of auditing garbage bytes.
+                    raise http.client.IncompleteRead(b"", 0)
+                headers.pop("content-length", None)  # now refers to compressed size
             declared = headers.get("content-length")
             if declared and declared.isdigit() and len(raw) < int(declared):
                 # Truncated stream (some proxies cut long responses short):
@@ -82,13 +97,15 @@ def _fetch_once(url: str, user_agent: str, timeout: float) -> FetchResult:
 def fetch(url: str, user_agent: str = DEFAULT_UA, timeout: float = 15.0) -> FetchResult:
     """Fetch a URL, following redirects, returning body text even on HTTP errors.
 
-    One retry on transient transport errors (TLS handshake timeouts, resets) —
-    real-world CDNs and proxies flake often enough that a single attempt
+    Retries (up to 5 attempts) on transient transport errors — TLS handshake
+    timeouts, resets, and streams truncated by intermediaries (a common
+    chunked-response failure where the terminating chunk never arrives).
+    Real-world CDNs and proxies flake often enough that a single attempt
     would produce false 'site unreachable' verdicts.
     """
     last_error: str | None = None
     best_partial: bytes = b""
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             result = _fetch_once(url, user_agent, timeout)
             if result.status is not None:
@@ -96,8 +113,8 @@ def fetch(url: str, user_agent: str = DEFAULT_UA, timeout: float = 15.0) -> Fetc
                     # An intermediary returned an empty/tiny 200 — that is a
                     # transport failure, not a real page. Retry, don't audit it.
                     last_error = f"suspiciously small response ({len(result.body)} bytes)"
-                    if attempt < 2:
-                        time.sleep(1.5)
+                    if attempt < 4:
+                        time.sleep(0.8)
                     continue
                 return result
             last_error = result.error
@@ -107,8 +124,8 @@ def fetch(url: str, user_agent: str = DEFAULT_UA, timeout: float = 15.0) -> Fetc
             last_error = "IncompleteRead: response truncated by an intermediary"
         except Exception as e:  # DNS, TLS, timeout, ...
             last_error = f"{type(e).__name__}: {e}"
-        if attempt < 2:
-            time.sleep(1.5)
+        if attempt < 4:
+            time.sleep(0.8)
     if best_partial:
         # A truncated page is still more truthful than no page — audit it,
         # but say so in the error field so reports can flag the caveat.

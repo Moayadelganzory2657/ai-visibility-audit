@@ -12,8 +12,8 @@ import argparse
 import sys
 
 from . import __version__
-from .audit import run_audit
-from .report import to_json, to_markdown, to_text
+from .audit import run_audit, run_site_audit
+from .report import to_json, to_markdown, to_site_markdown, to_site_text, to_text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,14 +31,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--timeout", type=float, default=15.0, help="Per-request timeout in seconds")
     p.add_argument("--no-live-bots", action="store_true",
                    help="Skip the live fetch test with AI bot user-agents")
+    p.add_argument("--site", action="store_true",
+                   help="Audit the whole site: discover pages from the sitemap and audit each one")
+    p.add_argument("--max-pages", type=int, default=20,
+                   help="With --site: maximum number of sitemap pages to audit (default: 20)")
+    p.add_argument("--sitemap", default=None,
+                   help="With --site: use this sitemap URL instead of auto-discovery")
     p.add_argument("--fail-under", type=float, default=None,
                    help="Exit with code 1 if the score is below this value (for CI)")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = p.parse_args(argv)
 
-    report = run_audit(args.url, timeout=args.timeout, live_bots=not args.no_live_bots)
-    render = {"text": to_text, "md": to_markdown, "json": to_json}[args.format]
-    out = render(report, args.lang) if args.format != "json" else render(report)
+    if args.site:
+        report = run_site_audit(args.url, timeout=args.timeout,
+                                live_bots=not args.no_live_bots,
+                                max_pages=args.max_pages, sitemap_url=args.sitemap)
+        if args.format == "json":
+            out = to_json(report)
+        elif args.format == "md":
+            out = to_site_markdown(report, args.lang)
+        else:
+            out = to_site_text(report, args.lang)
+    else:
+        report = run_audit(args.url, timeout=args.timeout, live_bots=not args.no_live_bots)
+        render = {"text": to_text, "md": to_markdown, "json": to_json}[args.format]
+        out = render(report, args.lang) if args.format != "json" else render(report)
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:

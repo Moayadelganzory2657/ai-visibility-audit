@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 2026-12-06
+
+- **Whole-site audit (`--site`)**: discovers pages from `sitemap.xml` (urlsets and sitemap indexes, one level of recursion, with a tolerant fallback parser for malformed sitemaps) and audits every page up to `--max-pages` (default 20; `--sitemap` overrides discovery). Site score = site-level points (robots + llms.txt + live bots, max 40) + the average page score (schema, legibility, freshness, facts, meta; max 60).
+- Site reports (text/Markdown/JSON, EN + AR) list every page weakest-first and call out the pages to fix first; a sitemap URL that returns 404/410 is scored 0 and flagged — dead URLs in a sitemap actively mislead crawlers.
+- Internal refactor: page-level and site-level checks are separate runners, so single-page scores are unchanged from 0.1.0.
+
 ## 0.1.0 — 2026-12-06
 
 Initial public release.
