@@ -1,0 +1,58 @@
+"""Command-line interface.
+
+Usage:
+    ai-visibility-audit https://example.com
+    ai-visibility-audit example.com --lang ar --format md -o report.md
+    ai-visibility-audit https://example.com --format json --fail-under 70
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import __version__
+from .audit import run_audit
+from .report import to_json, to_markdown, to_text
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        prog="ai-visibility-audit",
+        description="Audit how visible a website is to AI answer engines "
+                    "(ChatGPT, Claude, Gemini, Perplexity): robots.txt, llms.txt, "
+                    "structured data, freshness, fact density — in English and Arabic.")
+    p.add_argument("url", help="Site or page URL to audit (https:// added if missing)")
+    p.add_argument("--lang", choices=["en", "ar"], default="en",
+                   help="Report language (default: en)")
+    p.add_argument("--format", choices=["text", "md", "json"], default="text",
+                   help="Output format (default: text)")
+    p.add_argument("-o", "--output", help="Write the report to this file instead of stdout")
+    p.add_argument("--timeout", type=float, default=15.0, help="Per-request timeout in seconds")
+    p.add_argument("--no-live-bots", action="store_true",
+                   help="Skip the live fetch test with AI bot user-agents")
+    p.add_argument("--fail-under", type=float, default=None,
+                   help="Exit with code 1 if the score is below this value (for CI)")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    args = p.parse_args(argv)
+
+    report = run_audit(args.url, timeout=args.timeout, live_bots=not args.no_live_bots)
+    render = {"text": to_text, "md": to_markdown, "json": to_json}[args.format]
+    out = render(report, args.lang) if args.format != "json" else render(report)
+
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(out if out.endswith("\n") else out + "\n")
+        print(f"Report written to {args.output} — score {report.score}/100 ({report.band})")
+    else:
+        print(out)
+
+    if report.error:
+        return 2
+    if args.fail_under is not None and report.score < args.fail_under:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

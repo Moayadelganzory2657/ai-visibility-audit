@@ -1,0 +1,31 @@
+# Contributing
+
+Thanks for helping make the bilingual web more legible to AI engines.
+
+## Ground rules
+
+1. **Zero dependencies.** The standard library only — this is a feature, not a limitation. PRs adding a runtime dependency will be declined.
+2. **Every check is a pure function** over fetched content (see `src/ai_visibility_audit/checks.py`), so it can be unit-tested without network access. New checks must ship with tests in `tests/`.
+3. **No invented data.** A check may only score bytes the target server actually served.
+4. **No dark patterns.** Checks must never reward faked signals (e.g. future `dateModified`). Flag them instead.
+
+## Easy first contributions
+
+- Add a crawler to `src/ai_visibility_audit/bots.py` — one line, plus a link to the vendor's official crawler documentation in your PR description.
+- Translate report labels (`src/ai_visibility_audit/report.py`) into a new language.
+- Add a fixture-based test for an edge case you hit in the wild.
+
+## Development
+
+```bash
+git clone https://github.com/Moayadelganzory2657/ai-visibility-audit
+cd ai-visibility-audit
+python -m venv .venv && source .venv/bin/activate
+pip install -e . pytest
+python -m pytest -q
+```
+
+## Pull requests
+
+- Keep the change focused; describe the real-world site behaviour that motivated it.
+- Make sure `python -m pytest -q` passes on Python 3.10+.
