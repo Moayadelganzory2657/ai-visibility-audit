@@ -21,6 +21,9 @@ ai-visibility-audit https://example.com --format json
 
 # فحص الموقع بالكامل: كل صفحات الـsitemap، الأضعف أولًا (جديد في 0.2.0)
 ai-visibility-audit https://example.com --site --max-pages 30 --lang ar
+
+# مقارنة المنافسين: موقعك ضد منافس، وجهًا لوجه (جديد في 0.3.0)
+ai-visibility-audit https://your-site.com --compare https://rival.com --lang ar
 ```
 
 ## بيفحص إيه؟ (100 نقطة)

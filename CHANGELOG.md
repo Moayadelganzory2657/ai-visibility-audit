@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2026-12-06
+
+- **Competitor comparison (`--compare URL`, repeatable)**: audits your site and each rival with the same mode (single-page or `--site`) and produces a head-to-head report — score table, per-category deltas, and the exact checks a rival beats you on, which is your action list. Works in text/Markdown/JSON, EN + AR.
+- Honesty fix: if any site in a comparison could not be fetched, the report flags its 0 as a failed fetch and withholds the verdict instead of presenting a fake win.
+
 ## 0.2.0 — 2026-12-06
 
 - **Whole-site audit (`--site`)**: discovers pages from `sitemap.xml` (urlsets and sitemap indexes, one level of recursion, with a tolerant fallback parser for malformed sitemaps) and audits every page up to `--max-pages` (default 20; `--sitemap` overrides discovery). Site score = site-level points (robots + llms.txt + live bots, max 40) + the average page score (schema, legibility, freshness, facts, meta; max 60).

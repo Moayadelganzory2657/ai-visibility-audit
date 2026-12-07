@@ -142,3 +142,85 @@ def to_site_markdown(report, lang: str = "en") -> str:
 def to_site_text(report, lang: str = "en") -> str:
     md = to_site_markdown(report, lang)
     return md.replace("# ", "").replace("## ", "").replace("### ", "").replace("**", "")
+
+
+# ------------------------------------------------------------------ comparison reports
+
+COMPARE_LABELS = {
+    "en": {
+        "title": "AI Visibility Comparison", "scores": "Scores",
+        "site": "Site", "score": "Score", "band": "Band",
+        "categories": "Categories — you vs rival", "category": "Category",
+        "you": "You", "rival": "Rival", "delta": "Δ (rival − you)",
+        "you_win": "Checks where YOU win", "they_win": "Checks where THEY win — your action list",
+        "tied": "Tied checks", "verdict_ahead": "Verdict: you are ahead by",
+        "verdict_behind": "Verdict: you are BEHIND by", "points": "points",
+        "verdict_tied": "Verdict: dead tie at",
+    },
+    "ar": {
+        "title": "مقارنة الظهور في إجابات الذكاء الاصطناعي", "scores": "الدرجات",
+        "site": "الموقع", "score": "الدرجة", "band": "التصنيف",
+        "categories": "الأقسام — أنت ضد المنافس", "category": "القسم",
+        "you": "أنت", "rival": "المنافس", "delta": "الفرق (المنافس − أنت)",
+        "you_win": "فحوصات أنت الفائز فيها", "they_win": "فحوصات المنافس الفائز فيها — دي قائمة شغلك",
+        "tied": "فحوصات متعادلة", "verdict_ahead": "الحكم: أنت متقدم بـ",
+        "verdict_behind": "الحكم: أنت متأخر بـ", "points": "نقطة",
+        "verdict_tied": "الحكم: تعادل تام عند",
+    },
+}
+
+
+def to_compare_markdown(comp, lang: str = "en") -> str:
+    L = _labels(lang)
+    C = COMPARE_LABELS.get(lang, COMPARE_LABELS["en"])
+    main = comp.main
+    lines = [f"# {C['title']}", "",
+             f"| {C['site']} | {C['score']} | {C['band']} |", "|---|---|---|",
+             f"| **{main.url}** | **{main.score}** | {main.band} |"]
+    for r in comp.rivals:
+        lines.append(f"| {r.url} | {r.score} | {r.band} |")
+    for rep in [main] + list(comp.rivals):
+        if rep.error:
+            lines += ["", f"> ⚠️ {rep.url}: {rep.error} — "
+                      "its 0 is a failed fetch, NOT a measured score. "
+                      "Do not read the verdict below as real for this site."]
+    for rival in comp.rivals:
+        if main.error or rival.error:
+            lines += ["", f"## {main.url} vs {rival.url}", "",
+                      "Comparison unavailable: one of the two sites could not be fetched."]
+            continue
+        delta = round(rival.score - main.score, 1)
+        lines += ["", f"## {main.url} vs {rival.url}", ""]
+        if delta < 0:
+            lines.append(f"**{C['verdict_ahead']} {abs(delta)} {C['points']}** ({main.score} vs {rival.score})")
+        elif delta > 0:
+            lines.append(f"**{C['verdict_behind']} {delta} {C['points']}** ({main.score} vs {rival.score})")
+        else:
+            lines.append(f"**{C['verdict_tied']} {main.score}**")
+        lines += ["", f"### {C['categories']}", "",
+                  f"| {C['category']} | {C['you']} | {C['rival']} | {C['delta']} |",
+                  "|---|---|---|---|"]
+        deltas = comp.category_deltas(rival)
+        from .audit import CATEGORY_MAX
+        for cat, max_pts in CATEGORY_MAX.items():
+            m = main.categories.get(cat, (0, max_pts))[0]
+            rv = rival.categories.get(cat, (0, max_pts))[0]
+            d = deltas[cat]
+            sign = f"+{d}" if d > 0 else str(d)
+            lines.append(f"| {L['cat'][cat]} | {m}/{max_pts} | {rv}/{max_pts} | {sign} |")
+        outcomes = comp.check_outcomes(rival)
+        if outcomes["wins"]:
+            lines += ["", f"### {C['you_win']} ({len(outcomes['wins'])})", ""]
+            lines += [f"- {cid}" for cid in outcomes["wins"]]
+        if outcomes["losses"]:
+            lines += ["", f"### {C['they_win']} ({len(outcomes['losses'])})", ""]
+            lines += [f"- {cid}" for cid in outcomes["losses"]]
+        if outcomes["ties"]:
+            lines += ["", f"### {C['tied']} ({len(outcomes['ties'])})", ""]
+            lines += [f"- {cid}" for cid in outcomes["ties"]]
+    return "\n".join(lines) + "\n"
+
+
+def to_compare_text(comp, lang: str = "en") -> str:
+    md = to_compare_markdown(comp, lang)
+    return md.replace("# ", "").replace("## ", "").replace("### ", "").replace("**", "")

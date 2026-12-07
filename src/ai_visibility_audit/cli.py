@@ -13,7 +13,9 @@ import sys
 
 from . import __version__
 from .audit import run_audit, run_site_audit
-from .report import to_json, to_markdown, to_site_markdown, to_site_text, to_text
+from .compare import build_comparison
+from .report import (to_compare_markdown, to_compare_text, to_json, to_markdown,
+                     to_site_markdown, to_site_text, to_text)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -37,15 +39,33 @@ def main(argv: list[str] | None = None) -> int:
                    help="With --site: maximum number of sitemap pages to audit (default: 20)")
     p.add_argument("--sitemap", default=None,
                    help="With --site: use this sitemap URL instead of auto-discovery")
+    p.add_argument("--compare", action="append", default=[], metavar="URL",
+                   help="Audit a competitor URL too and produce a head-to-head comparison "
+                        "report (repeatable). Works with and without --site.")
     p.add_argument("--fail-under", type=float, default=None,
                    help="Exit with code 1 if the score is below this value (for CI)")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = p.parse_args(argv)
 
-    if args.site:
-        report = run_site_audit(args.url, timeout=args.timeout,
-                                live_bots=not args.no_live_bots,
-                                max_pages=args.max_pages, sitemap_url=args.sitemap)
+    def _run(u):
+        if args.site:
+            return run_site_audit(u, timeout=args.timeout,
+                                  live_bots=not args.no_live_bots,
+                                  max_pages=args.max_pages, sitemap_url=args.sitemap)
+        return run_audit(u, timeout=args.timeout, live_bots=not args.no_live_bots)
+
+    report = _run(args.url)
+    if args.compare:
+        rivals = [_run(u) for u in args.compare]
+        comp = build_comparison(report, rivals)
+        if args.format == "json":
+            import json as _json
+            out = _json.dumps(comp.to_dict(), indent=2, ensure_ascii=False)
+        elif args.format == "md":
+            out = to_compare_markdown(comp, args.lang)
+        else:
+            out = to_compare_text(comp, args.lang)
+    elif args.site:
         if args.format == "json":
             out = to_json(report)
         elif args.format == "md":
@@ -53,7 +73,6 @@ def main(argv: list[str] | None = None) -> int:
         else:
             out = to_site_text(report, args.lang)
     else:
-        report = run_audit(args.url, timeout=args.timeout, live_bots=not args.no_live_bots)
         render = {"text": to_text, "md": to_markdown, "json": to_json}[args.format]
         out = render(report, args.lang) if args.format != "json" else render(report)
 

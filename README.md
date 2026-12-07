@@ -27,6 +27,9 @@ ai-visibility-audit https://example.com --fail-under 70   # CI gate
 
 # Whole-site mode: audit every page in the sitemap, weakest first
 ai-visibility-audit https://example.com --site --max-pages 30
+
+# Competitor comparison: you vs. a rival, head to head
+ai-visibility-audit https://your-site.com --compare https://rival.com
 ```
 
 In `--site` mode the site-level checks (crawler access, llms.txt) run once, every sitemap page is scored on the page-level checks (60 points), and the site score is *site points (max 40) + average page score (max 60)*. A page listed in your sitemap that returns 404 scores 0 and is flagged — dead sitemap URLs actively mislead crawlers.
@@ -62,7 +65,7 @@ This tool was distilled from a real remediation campaign: auditing a bilingual E
 
 - [x] Multi-page audit (audit a whole sitemap, not one page) — shipped in 0.2.0 as `--site`
 - [ ] Citation-matrix helper (structured prompt sets for manual EN/AR citation testing)
-- [ ] Competitor comparison mode (your score vs. a rival's, side by side)
+- [x] Competitor comparison mode (your score vs. a rival's, side by side) — shipped in 0.3.0 as `--compare`
 - [ ] HTML report output
 
 ## Contributing
