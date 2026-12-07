@@ -1,0 +1,23 @@
+name: Unpack source zip
+on:
+  push:
+    paths:
+      - source.zip
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and commit
+        run: |
+          unzip -o source.zip -d .
+          rm -f source.zip
+          git checkout HEAD -- .github/workflows || true
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Release 0.3.0: competitor comparison mode" || echo "nothing to commit"
+          git push
