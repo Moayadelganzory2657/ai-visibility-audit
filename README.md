@@ -11,8 +11,6 @@ Zero dependencies. Pure Python standard library. Reports in **English and Arabic
 ## Install
 
 ```bash
-pip install ai-visibility-audit
-# or run straight from the repo:
 git clone https://github.com/Moayadelganzory2657/ai-visibility-audit
 cd ai-visibility-audit && pip install -e .
 ```
