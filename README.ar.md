@@ -9,7 +9,8 @@
 ## التثبيت
 
 ```bash
-pip install ai-visibility-audit
+git clone https://github.com/Moayadelganzory2657/ai-visibility-audit
+cd ai-visibility-audit && pip install -e .
 ```
 
 ## الاستخدام
